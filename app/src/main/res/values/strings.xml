@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Manual Java Client</string>
+    <string name="app_name">Ablecredit Java</string>
     <string name="sdk_config_dialog_title">SDK configuration</string>
     <string name="sdk_config_dialog_subtitle">Pick an org–environment preset, edit values, then initialize the SDK.</string>
     <string name="sdk_config_create_new">Create new configuration</string>
