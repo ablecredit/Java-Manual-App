@@ -8,6 +8,7 @@ import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -187,6 +188,7 @@ public class HomeFragment extends Fragment {
         TextView subTitle = cardView.findViewById(R.id.tv_loan_meta);
         ChipGroup actionChipGroup = cardView.findViewById(R.id.chip_group_card_actions);
         ImageButton moreButton = cardView.findViewById(R.id.btn_more_actions);
+        ProgressBar reportProgress = cardView.findViewById(R.id.progress_report);
 
         title.setText(loanCaseItem.loanReference.isEmpty()
                 ? "Loan Reference: not available"
@@ -195,20 +197,21 @@ public class HomeFragment extends Fragment {
         subTitle.setText(loanCaseItem.applicationId + "  ·  " + createdTime);
 
         actionChipGroup.removeAllViews();
-        maybeAddActionChip(actionChipGroup, loanCaseItem, ACTION_AUDIO, "Audio");
-        maybeAddActionChip(actionChipGroup, loanCaseItem, ACTION_BUSINESS_PHOTO, "Business");
-        maybeAddActionChip(actionChipGroup, loanCaseItem, ACTION_COLLATERAL_PHOTO, "Collateral");
-        maybeAddActionChip(actionChipGroup, loanCaseItem, ACTION_FAMILY_PHOTO, "Family");
-        maybeAddActionChip(actionChipGroup, loanCaseItem, ACTION_REPORT, "Report");
+        maybeAddActionChip(actionChipGroup, loanCaseItem, ACTION_AUDIO, "Audio", reportProgress);
+        maybeAddActionChip(actionChipGroup, loanCaseItem, ACTION_BUSINESS_PHOTO, "Business", reportProgress);
+        maybeAddActionChip(actionChipGroup, loanCaseItem, ACTION_COLLATERAL_PHOTO, "Collateral", reportProgress);
+        maybeAddActionChip(actionChipGroup, loanCaseItem, ACTION_FAMILY_PHOTO, "Family", reportProgress);
+        maybeAddActionChip(actionChipGroup, loanCaseItem, ACTION_REPORT, "Report", reportProgress);
 
-        moreButton.setOnClickListener(v -> showActionMenu(v, loanCaseItem));
+        moreButton.setOnClickListener(v -> showActionMenu(v, loanCaseItem, reportProgress));
     }
 
     private void maybeAddActionChip(
             @NonNull ChipGroup group,
             @NonNull LoanCaseItem loanCaseItem,
             @NonNull String actionId,
-            @NonNull String label
+            @NonNull String label,
+            @NonNull ProgressBar reportProgress
     ) {
         if (!visibleActions.contains(actionId)) return;
         Chip chip = new Chip(requireContext());
@@ -219,11 +222,11 @@ public class HomeFragment extends Fragment {
         chip.setChipStrokeColorResource(R.color.black);
         chip.setChipStrokeWidth(getResources().getDimension(R.dimen.chip_stroke_width));
         chip.setTextColor(ContextCompat.getColor(requireContext(), R.color.black));
-        chip.setOnClickListener(v -> executeAction(loanCaseItem, actionId));
+        chip.setOnClickListener(v -> executeAction(loanCaseItem, actionId, reportProgress));
         group.addView(chip);
     }
 
-    private void showActionMenu(@NonNull View anchor, @NonNull LoanCaseItem loanCaseItem) {
+    private void showActionMenu(@NonNull View anchor, @NonNull LoanCaseItem loanCaseItem, @NonNull ProgressBar reportProgress) {
         PopupMenu popupMenu = new PopupMenu(requireContext(), anchor);
         popupMenu.getMenu().add(0, 1, 1, "Record audio");
         popupMenu.getMenu().add(0, 2, 2, "Capture business photos");
@@ -232,17 +235,17 @@ public class HomeFragment extends Fragment {
         popupMenu.getMenu().add(0, 5, 5, "Generate report");
         popupMenu.setOnMenuItemClickListener(menuItem -> {
             int id = menuItem.getItemId();
-            if (id == 1) { executeAction(loanCaseItem, ACTION_AUDIO); return true; }
-            if (id == 2) { executeAction(loanCaseItem, ACTION_BUSINESS_PHOTO); return true; }
-            if (id == 3) { executeAction(loanCaseItem, ACTION_COLLATERAL_PHOTO); return true; }
-            if (id == 4) { executeAction(loanCaseItem, ACTION_FAMILY_PHOTO); return true; }
-            if (id == 5) { executeAction(loanCaseItem, ACTION_REPORT); return true; }
+            if (id == 1) { executeAction(loanCaseItem, ACTION_AUDIO, reportProgress); return true; }
+            if (id == 2) { executeAction(loanCaseItem, ACTION_BUSINESS_PHOTO, reportProgress); return true; }
+            if (id == 3) { executeAction(loanCaseItem, ACTION_COLLATERAL_PHOTO, reportProgress); return true; }
+            if (id == 4) { executeAction(loanCaseItem, ACTION_FAMILY_PHOTO, reportProgress); return true; }
+            if (id == 5) { executeAction(loanCaseItem, ACTION_REPORT, reportProgress); return true; }
             return false;
         });
         popupMenu.show();
     }
 
-    private void executeAction(@NonNull LoanCaseItem loanCaseItem, @NonNull String actionId) {
+    private void executeAction(@NonNull LoanCaseItem loanCaseItem, @NonNull String actionId, @NonNull ProgressBar reportProgress) {
         if (ACTION_AUDIO.equals(actionId)) {
             ableCreditRepository.recordAudio(loanCaseItem.applicationId);
         } else if (ACTION_BUSINESS_PHOTO.equals(actionId)) {
@@ -252,10 +255,12 @@ public class HomeFragment extends Fragment {
         } else if (ACTION_FAMILY_PHOTO.equals(actionId)) {
             ableCreditRepository.captureFamilyPhotos(loanCaseItem.applicationId);
         } else if (ACTION_REPORT.equals(actionId)) {
+            reportProgress.setVisibility(View.VISIBLE);
             ableCreditRepository.requestReportGeneration(
                     loanCaseItem.applicationId,
                     result -> {
                         requireActivity().runOnUiThread(() -> {
+                            reportProgress.setVisibility(View.GONE);
                             if (result instanceof AbleCreditResult.Success) {
                                 Toast.makeText(requireContext(), "Report request submitted", Toast.LENGTH_SHORT).show();
                             } else if (result instanceof AbleCreditResult.Failure) {
