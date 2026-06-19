@@ -1,14 +1,16 @@
 package com.ablecredit.manualjavaclient.data.repository;
 
 import android.app.Application;
-import android.widget.Toast;
+import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.ablecredit.manualjavaclient.data.repository.WrapperSettingsRepository;
 import com.ablecredit.sdk.manager.AbleCredit;
 import com.ablecredit.sdk.model.AbleCreditFileStatus;
 import com.ablecredit.sdk.model.AbleCreditFileUploadListener;
+import com.ablecredit.sdk.model.AbleCreditFlowConfig;
 import com.ablecredit.sdk.model.AbleCreditLoanResponse;
 import com.ablecredit.sdk.model.AbleCreditResult;
 
@@ -20,9 +22,17 @@ import kotlin.jvm.functions.Function1;
 public class AbleCreditRepository {
 
     private final Application application;
+    private final WrapperSettingsRepository wrapperSettings;
 
     public AbleCreditRepository(@NonNull Application application) {
         this.application = application;
+        this.wrapperSettings = new WrapperSettingsRepository(application);
+    }
+
+    private void wrapperUploadToast(Context context, String message) {
+        if (message == null) return;
+        if (!wrapperSettings.isWrapperToastsEnabled()) return;
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show();
     }
 
     @NonNull
@@ -57,46 +67,60 @@ public class AbleCreditRepository {
         AbleCredit.createNewLoanCase(application, payload, onResult);
     }
 
+    public void getLoanById(
+            @NonNull String applicationId,
+            @NonNull Function1<AbleCreditResult<AbleCreditLoanResponse>, Unit> onResult
+    ) {
+        AbleCredit.getLoanById(application, applicationId, onResult);
+    }
+
+    public void getLoanByReference(
+            @NonNull String loanReference,
+            @NonNull Function1<AbleCreditResult<AbleCreditLoanResponse>, Unit> onResult
+    ) {
+        AbleCredit.getLoanByReference(application, loanReference, onResult);
+    }
+
     public void fetchLoanDetails(
             @NonNull String loanReference,
             @NonNull Function1<AbleCreditResult<AbleCreditLoanResponse>, Unit> onResult
     ) {
-        AbleCredit.fetchLoanDetails(application, loanReference, onResult);
+        AbleCredit.getLoanByReference(application, loanReference, onResult);
     }
 
-    public void viewLoanApplications() {
-        AbleCredit.viewLoanApplications(application);
-    }
-
-    public void recordAudio(@NonNull String loanApplicationId) {
-        AbleCredit.recordAudio(application, loanApplicationId, new AbleCreditFileUploadListener() {
+    public void recordAudio(@NonNull Context context, @NonNull String loanApplicationId) {
+        AbleCredit.recordAudio(context, loanApplicationId, new AbleCreditFileUploadListener() {
             @Override
             public void onStatusChanged(@NonNull String uniqueId, @NonNull AbleCreditFileStatus status, String message) {
-                if (status == AbleCreditFileStatus.FAILED && message != null) {
-                    Toast.makeText(application, message, Toast.LENGTH_SHORT).show();
+                if (status == AbleCreditFileStatus.FAILED) {
+                    wrapperUploadToast(context, message);
                 }
             }
         });
     }
 
-    public void captureBusinessPhotos(@NonNull String loanApplicationId) {
-        AbleCredit.captureBusinessPhotos(application, loanApplicationId, photoUploadListener());
+    public void captureBusinessPhotos(@NonNull Context context, @NonNull String loanApplicationId) {
+        AbleCredit.captureBusinessPhotos(context, loanApplicationId, photoUploadListener(context));
     }
 
-    public void captureCollateralPhotos(@NonNull String loanApplicationId) {
-        AbleCredit.captureCollateralPhotos(application, loanApplicationId, photoUploadListener());
+    public void captureCollateralPhotos(@NonNull Context context, @NonNull String loanApplicationId) {
+        AbleCredit.captureCollateralPhotos(context, loanApplicationId, photoUploadListener(context));
     }
 
-    public void captureFamilyPhotos(@NonNull String loanApplicationId) {
-        AbleCredit.captureFamilyPhotos(application, loanApplicationId, photoUploadListener());
+    public void captureFamilyPhotos(@NonNull Context context, @NonNull String loanApplicationId) {
+        AbleCredit.captureFamilyPhotos(context, loanApplicationId, photoUploadListener(context));
     }
 
-    private AbleCreditFileUploadListener photoUploadListener() {
+    private AbleCreditFileUploadListener photoUploadListener(Context context) {
         return (uniqueId, status, message) -> {
-            if (status == AbleCreditFileStatus.FAILED && message != null) {
-                Toast.makeText(application, message, Toast.LENGTH_SHORT).show();
+            if (status == AbleCreditFileStatus.FAILED) {
+                wrapperUploadToast(context, message);
             }
         };
+    }
+
+    public void startLoanFlow(@NonNull Context context, @NonNull AbleCreditFlowConfig config) {
+        AbleCredit.startLoanFlow(context, config);
     }
 
     public void requestReportGeneration(
